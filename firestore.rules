@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (from Firebase Auth)
+    // Fields:
+    //   - uid: string (required) - The user's unique ID
+    //   - email: string (required) - The user's email address
+    //   - name: string (required) - The user's display name
+    //   - role: string (required) - The user's role ('admin' or 'client')
+    //   - photoUrl: string (optional) - The user's profile picture URL
+    //
+    // Collection: products
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - price: number (required)
+    //   - oldPrice: number (optional)
+    //   - category: string (required)
+    //   - unit: string (required)
+    //   - image: string (required)
+    //   - rank: number (optional)
+    //
+    // Collection: offers
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - price: number (required)
+    //   - oldPrice: number (optional)
+    //   - category: string (required)
+    //   - unit: string (required)
+    //   - image: string (required)
+    //   - tag: string (required)
+    //   - tagColor: string (required)
+    //
+    // Collection: banners
+    // Document ID: auto-generated
+    // Fields:
+    //   - titleLine1: string (required)
+    //   - titleLine2: string (required)
+    //   - subtitle: string (required)
+    //   - bgColor: string (required)
+    //   - titleColor: string (required)
+    //   - image: string (required)
+    //
+    // Collection: orders
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required)
+    //   - customer: string (required)
+    //   - total: number (required)
+    //   - status: string (required) - 'pending', 'approved', 'delivered'
+    //   - date: string (required)
+    //   - items: number (required)
+    //   - cartItems: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+        (request.auth.token.email == "marcossilva192024@gmail.com" && request.auth.token.email_verified == true)
+      );
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function hasRequiredFields(requiredFields) {
+      return request.resource.data.keys().hasAll(requiredFields);
+    }
+
+    function isValidString(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidNumber(field) {
+      return request.resource.data[field] is number && request.resource.data[field] >= 0;
+    }
+
+    function isValidOptionalNumber(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is number && request.resource.data[field] >= 0);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidOptionalLocation(field) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is map &&
+              'lat' in request.resource.data[field] && request.resource.data[field].lat is number &&
+              'lng' in request.resource.data[field] && request.resource.data[field].lng is number);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser() {
+      return hasOnlyAllowedFields(['uid', 'email', 'name', 'role', 'photoUrl', 'location']) &&
+             hasRequiredFields(['uid', 'email', 'name', 'role']) &&
+             isValidString('uid', 1, 100) &&
+             isValidString('name', 1, 100) &&
+             isValidEmail(request.resource.data.email) &&
+             request.resource.data.role in ['admin', 'client'] &&
+             isValidOptionalString('photoUrl', 0, 500) &&
+             isValidOptionalLocation('location');
+    }
+
+    function isValidProduct() {
+      return hasOnlyAllowedFields(['name', 'price', 'oldPrice', 'category', 'unit', 'image', 'rank', 'description']) &&
+             hasRequiredFields(['name', 'price', 'category', 'unit', 'image']) &&
+             isValidString('name', 1, 200) &&
+             isValidNumber('price') &&
+             isValidOptionalNumber('oldPrice') &&
+             isValidString('category', 1, 100) &&
+             isValidString('unit', 1, 20) &&
+             isValidString('image', 1, 1000000) &&
+             isValidOptionalNumber('rank') &&
+             isValidOptionalString('description', 0, 5000);
+    }
+
+    function isValidOffer() {
+      return hasOnlyAllowedFields(['name', 'price', 'oldPrice', 'category', 'unit', 'image', 'tag', 'tagColor', 'description']) &&
+             hasRequiredFields(['name', 'price', 'category', 'unit', 'image', 'tag', 'tagColor']) &&
+             isValidString('name', 1, 200) &&
+             isValidNumber('price') &&
+             isValidOptionalNumber('oldPrice') &&
+             isValidString('category', 1, 100) &&
+             isValidString('unit', 1, 20) &&
+             isValidString('image', 1, 1000000) &&
+             isValidString('tag', 1, 50) &&
+             isValidString('tagColor', 1, 100) &&
+             isValidOptionalString('description', 0, 5000);
+    }
+
+    function isValidBanner() {
+      return hasOnlyAllowedFields(['titleLine1', 'titleLine2', 'subtitle', 'bgColor', 'titleColor', 'image']) &&
+             hasRequiredFields(['titleLine1', 'titleLine2', 'subtitle', 'bgColor', 'titleColor', 'image']) &&
+             isValidString('titleLine1', 0, 100) &&
+             isValidString('titleLine2', 0, 100) &&
+             isValidString('subtitle', 0, 100) &&
+             isValidString('bgColor', 1, 100) &&
+             isValidString('titleColor', 1, 100) &&
+             isValidString('image', 1, 1000000);
+    }
+
+    function isValidOrder() {
+      return hasOnlyAllowedFields(['userId', 'customer', 'total', 'status', 'date', 'items', 'cartItems', 'location']) &&
+             hasRequiredFields(['userId', 'customer', 'total', 'status', 'date', 'items', 'cartItems']) &&
+             isValidString('userId', 1, 100) &&
+             isValidString('customer', 1, 100) &&
+             isValidNumber('total') &&
+             request.resource.data.status in ['pending', 'approved', 'delivered'] &&
+             isValidString('date', 1, 50) &&
+             isValidNumber('items') &&
+             isValidString('cartItems', 1, 10000) &&
+             isValidOptionalLocation('location');
+    }
+
+    function isValidNotification() {
+      return hasOnlyAllowedFields(['userId', 'title', 'message', 'type', 'read', 'createdAt']) &&
+             hasRequiredFields(['userId', 'title', 'message', 'type', 'read', 'createdAt']) &&
+             isValidString('userId', 1, 100) &&
+             isValidString('title', 1, 200) &&
+             isValidString('message', 1, 1000) &&
+             request.resource.data.type in ['order', 'payment', 'message', 'system'] &&
+             request.resource.data.read is bool &&
+             isValidString('createdAt', 1, 50);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can read their own profile, admins can read all
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // Users can create their own profile, but cannot make themselves admin unless they are the default admin
+      allow create: if isValidUser() && request.resource.data.uid == userId && (
+        (isOwner(userId) && request.resource.data.role == 'client') || isAdmin()
+      );
+      
+      // Users can update their own profile, but cannot change their role. Admins can update anything.
+      allow update: if isValidUser() && request.resource.data.uid == userId && (
+        (isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin()
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidProduct();
+      allow update: if isAdmin() && isValidProduct();
+      allow delete: if isAdmin();
+    }
+
+    match /offers/{offerId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidOffer();
+      allow update: if isAdmin() && isValidOffer();
+      allow delete: if isAdmin();
+    }
+
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidBanner();
+      allow update: if isAdmin() && isValidBanner();
+      allow delete: if isAdmin();
+    }
+
+    match /orders/{orderId} {
+      // Users can read their own orders, admins can read all
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      
+      // Users can create their own orders
+      allow create: if isAuthenticated() && isValidOrder() && request.resource.data.userId == request.auth.uid;
+      
+      // Only admins can update orders (e.g., changing status)
+      allow update: if isAdmin() && isValidOrder();
+      
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      // Users can read their own notifications, admins can read all
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+      
+      // Anyone authenticated can create a notification (e.g., when placing an order)
+      allow create: if isAuthenticated() && isValidNotification();
+      
+      // Users can update their own notifications (e.g., mark as read)
+      allow update: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid && isValidNotification());
+      
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.userId == request.auth.uid);
+    }
+  }
+}

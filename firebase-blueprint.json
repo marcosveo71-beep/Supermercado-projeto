@@ -1,0 +1,137 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the application, either a customer or an admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "name": { "type": "string", "description": "The user's display name." },
+        "role": { "type": "string", "enum": ["admin", "client"], "description": "The user's role." },
+        "photoUrl": { "type": "string", "description": "The user's profile picture URL." }
+      },
+      "required": ["uid", "email", "name", "role"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "A product available in the supermarket.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the product." },
+        "price": { "type": "number", "description": "The current price of the product." },
+        "oldPrice": { "type": "number", "description": "The previous price of the product, if any." },
+        "category": { "type": "string", "description": "The category of the product." },
+        "unit": { "type": "string", "description": "The unit of measurement (e.g., kg, un)." },
+        "image": { "type": "string", "description": "The URL of the product image." },
+        "rank": { "type": "number", "description": "The ranking of the product for 'Ofertas Imperdíveis'." }
+      },
+      "required": ["name", "price", "category", "unit", "image"]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "A special offer product.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the offer product." },
+        "price": { "type": "number", "description": "The current price of the offer product." },
+        "oldPrice": { "type": "number", "description": "The previous price of the offer product, if any." },
+        "category": { "type": "string", "description": "The category of the offer product." },
+        "unit": { "type": "string", "description": "The unit of measurement (e.g., kg, un)." },
+        "image": { "type": "string", "description": "The URL of the offer product image." },
+        "tag": { "type": "string", "description": "The promotional tag text." },
+        "tagColor": { "type": "string", "description": "The Tailwind CSS classes for the tag color." }
+      },
+      "required": ["name", "price", "category", "unit", "image", "tag", "tagColor"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "A promotional banner displayed on the home page.",
+      "type": "object",
+      "properties": {
+        "titleLine1": { "type": "string", "description": "The first line of the banner title." },
+        "titleLine2": { "type": "string", "description": "The second line of the banner title." },
+        "subtitle": { "type": "string", "description": "The subtitle of the banner." },
+        "bgColor": { "type": "string", "description": "The Tailwind CSS classes for the background color." },
+        "titleColor": { "type": "string", "description": "The Tailwind CSS classes for the title color." },
+        "image": { "type": "string", "description": "The URL of the banner image." }
+      },
+      "required": ["titleLine1", "titleLine2", "subtitle", "bgColor", "titleColor", "image"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A customer's order.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "The ID of the user who placed the order." },
+        "customer": { "type": "string", "description": "The name of the customer." },
+        "total": { "type": "number", "description": "The total amount of the order." },
+        "status": { "type": "string", "enum": ["pending", "approved", "delivered"], "description": "The status of the order." },
+        "date": { "type": "string", "description": "The date the order was placed." },
+        "items": { "type": "number", "description": "The total number of items in the order." },
+        "cartItems": { "type": "string", "description": "A JSON stringified array of the cart items." }
+      },
+      "required": ["userId", "customer", "total", "status", "date", "items", "cartItems"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Represents a system notification for a user or admin.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user receiving the notification, or 'admin' for global admin notifications."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the notification."
+        },
+        "message": {
+          "type": "string",
+          "description": "The detailed message of the notification."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["order", "payment", "message", "system"],
+          "description": "The type of notification."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Whether the notification has been read."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the notification was created."
+        }
+      },
+      "required": ["userId", "title", "message", "type", "read", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Stores user profiles and roles."
+    },
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Stores all regular products."
+    },
+    "/offers/{offerId}": {
+      "schema": "Offer",
+      "description": "Stores all special offer products."
+    },
+    "/banners/{bannerId}": {
+      "schema": "Banner",
+      "description": "Stores promotional banners."
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Stores customer orders."
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "Stores user and admin notifications."
+    }
+  }
+}
